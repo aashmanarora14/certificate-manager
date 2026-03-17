@@ -1,0 +1,134 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-arm64-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String        @id @default(cuid())
+  name          String?
+  email         String        @unique
+  password      String
+  emailVerified DateTime?
+  image         String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  isActive      Boolean       @default(true)
+  role          String        @default("viewer")
+  accounts      Account[]
+  certificates  Certificate[]
+  sessions      Session[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Certificate {
+  id                String                  @id @default(cuid())
+  certificateName   String
+  clientName        String
+  certificateNumber String
+  issueDate         DateTime
+  expiryDate        DateTime
+  issuingAuthority  String
+  createdBy         String
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+  user              User                    @relation(fields: [createdBy], references: [id], onDelete: Cascade)
+  documents         CertificateDocument[]
+  notificationLogs  NotificationLog[]
+  recipients        NotificationRecipient[]
+  renewalHistory    RenewalHistory[]
+
+  @@index([createdBy])
+  @@index([expiryDate])
+}
+
+model NotificationRecipient {
+  id            String      @id @default(cuid())
+  certificateId String
+  email         String
+  createdAt     DateTime    @default(now())
+  certificate   Certificate @relation(fields: [certificateId], references: [id], onDelete: Cascade)
+
+  @@index([certificateId])
+}
+
+model NotificationLog {
+  id               String      @id @default(cuid())
+  certificateId    String
+  notificationType String
+  recipientEmails  String
+  sentAt           DateTime    @default(now())
+  status           String      @default("sent")
+  errorMessage     String?
+  certificate      Certificate @relation(fields: [certificateId], references: [id], onDelete: Cascade)
+
+  @@index([certificateId])
+  @@index([certificateId, notificationType])
+}
+
+model CertificateDocument {
+  id               String      @id @default(cuid())
+  certificateId    String
+  fileName         String
+  fileSize         Int
+  fileType         String
+  cloudStoragePath String
+  isPublic         Boolean     @default(false)
+  uploadedBy       String
+  createdAt        DateTime    @default(now())
+  certificate      Certificate @relation(fields: [certificateId], references: [id], onDelete: Cascade)
+
+  @@index([certificateId])
+}
+
+model RenewalHistory {
+  id                 String      @id @default(cuid())
+  certificateId      String
+  previousExpiryDate DateTime
+  newExpiryDate      DateTime
+  renewalDate        DateTime    @default(now())
+  notes              String?
+  renewedBy          String
+  createdAt          DateTime    @default(now())
+  certificate        Certificate @relation(fields: [certificateId], references: [id], onDelete: Cascade)
+
+  @@index([certificateId])
+  @@index([certificateId, renewalDate])
+}
